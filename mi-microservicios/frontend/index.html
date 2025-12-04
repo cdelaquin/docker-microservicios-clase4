@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Blog con Microservicios</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1 { color: #333; }
+    .post { border: 1px solid #ccc; padding: 10px; margin-bottom: 10px; }
+    form { margin-bottom: 20px; }
+    label { display: block; margin-top: 5px; }
+    input, textarea { width: 100%; padding: 5px; }
+    button { margin-top: 10px; padding: 5px 10px; }
+    #status { margin: 10px 0; color: green; }
+  </style>
+</head>
+<body>
+  <h1>Blog con Microservicios</h1>
+  <p><strong>Gateway:</strong> este frontend habla con <code>/api/*</code> a través de Nginx (puerto 8080).</p>
+
+  <h2>Crear nuevo Post</h2>
+  <form id="postForm">
+    <label>Título:</label>
+    <input type="text" id="title" required />
+    <label>Contenido:</label>
+    <textarea id="content" rows="4" required></textarea>
+    <button type="submit">Crear Post</button>
+  </form>
+
+  <div id="status"></div>
+
+  <h2>Posts</h2>
+  <button id="reload">Recargar Posts</button>
+  <div id="posts"></div>
+
+  <script>
+    async function loadPosts() {
+      const postsDiv = document.getElementById('posts');
+      const statusDiv = document.getElementById('status');
+      postsDiv.innerHTML = 'Cargando posts...';
+      try {
+        const res = await fetch('/api/posts');
+        const json = await res.json();
+        statusDiv.textContent = 'Fuente: ' + json.source;
+        postsDiv.innerHTML = '';
+        json.data.forEach(post => {
+          const div = document.createElement('div');
+          div.className = 'post';
+          div.innerHTML = '<h3>' + post.title + '</h3>' +
+                          '<p>' + post.content + '</p>' +
+                          '<small>ID: ' + post.id + ' | Creado: ' + post.created_at + '</small>';
+          postsDiv.appendChild(div);
+        });
+      } catch (err) {
+        postsDiv.innerHTML = 'Error cargando posts: ' + err;
+      }
+    }
+
+    document.getElementById('reload').addEventListener('click', loadPosts);
+
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('title').value;
+      const content = document.getElementById('content').value;
+      const statusDiv = document.getElementById('status');
+
+      try {
+        const res = await fetch('/api/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content })
+        });
+        const json = await res.json();
+        if (res.ok) {
+          statusDiv.textContent = 'Post creado (ID: ' + json.data.id + '). Cache invalidada.';
+          document.getElementById('title').value = '';
+          document.getElementById('content').value = '';
+          await loadPosts();
+        } else {
+          statusDiv.textContent = 'Error: ' + json.error;
+        }
+      } catch (err) {
+        statusDiv.textContent = 'Error al crear post: ' + err;
+      }
+    });
+
+    // Cargar al inicio
+    loadPosts();
+  </script>
+</body>
+</html>
